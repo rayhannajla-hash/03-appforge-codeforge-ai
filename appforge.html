@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AppForge AI — App Structure Generator</title>
+<style>
+  :root {
+    --bg: #0f0f14; --surface: #1a1a24; --surface2: #22222f;
+    --border: #2e2e40; --accent: #7c6af7; --accent2: #f7a26a;
+    --text: #e8e8f0; --muted: #6b6b8a; --green: #6af7c8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; min-height: 100vh; }
+  .app { max-width: 900px; margin: 0 auto; padding: 24px 16px 60px; }
+
+  /* Header */
+  .header { text-align: center; padding: 32px 0 28px; }
+  .header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .header h1 span { background: linear-gradient(135deg, #7c6af7, #f7a26a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .header p { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+  /* Settings bar */
+  .settings-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .settings-bar label { font-size: 12px; color: var(--muted); }
+  select, input[type="password"], input[type="text"] {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 6px; font-size: 13px; outline: none;
+  }
+  select { cursor: pointer; }
+  input[type="password"], input[type="text"] { flex: 1; min-width: 200px; }
+
+  /* Input area */
+  .input-section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 14px; }
+  .input-section label { font-size: 12px; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; display: block; margin-bottom: 8px; }
+  textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; font-size: 14px; line-height: 1.6; resize: vertical; min-height: 120px; outline: none; font-family: inherit; }
+  textarea:focus { border-color: var(--accent); }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  button { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: 600; transition: opacity 0.15s; }
+  .btn-primary { background: var(--accent); color: white; flex: 1; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+  .btn-secondary:hover { border-color: var(--accent); }
+
+  /* Output */
+  .output-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-height: 200px; }
+  .output-header { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .output-header span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .output-content { padding: 18px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: var(--text); min-height: 160px; }
+  .output-content.empty { color: var(--muted); font-style: italic; }
+  .output-content.loading { color: var(--green); }
+
+  /* Status */
+  .status { font-size: 12px; color: var(--muted); text-align: center; margin-top: 10px; }
+  .status.error { color: #f77; }
+  .status.ok { color: var(--green); }
+
+  /* Copy btn */
+  .copy-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); padding: 4px 12px; border-radius: 5px; font-size: 11px; cursor: pointer; }
+  .copy-btn:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>⚡ <span>AppForge AI</span></h1>
+    <p>Deskripsikan aplikasi yang kamu inginkan — AI generate struktur & boilerplate code</p>
+  </div>
+
+  <!-- Settings -->
+  <div class="settings-bar">
+    <div>
+      <label>Provider</label>
+      <select id="provider" onchange="updateModelList()">
+        <option value="groq">Groq (Free)</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="gemini">Gemini</option>
+        <option value="anthropic">Anthropic</option>
+      </select>
+    </div>
+    <div>
+      <label>Model</label>
+      <select id="model"></select>
+    </div>
+    <div style="flex:1">
+      <label>API Key</label>
+      <input type="password" id="apiKey" placeholder="Paste API key kamu di sini...">
+    </div>
+    <button class="btn-secondary" onclick="saveKey()" style="margin-top:16px">💾 Save</button>
+  </div>
+
+  <!-- Input -->
+  <div class="input-section">
+    <label>📝 Deskripsi Aplikasi</label>
+    <textarea id="userInput" placeholder="Contoh: Buat aplikasi manajemen inventori untuk toko kecil. Fitur: tambah/edit/hapus produk, tracking stok, laporan harian. Harus bisa offline. Target user: pemilik toko non-teknikal."></textarea>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" id="generateBtn" onclick="generate()">⚡ Generate App Structure</button>
+    <button class="btn-secondary" onclick="clearAll()">🗑️ Clear</button>
+  </div>
+
+  <!-- Output -->
+  <div class="output-box">
+    <div class="output-header">
+      <span>📋 Output</span>
+      <button class="copy-btn" onclick="copyOutput()">📋 Copy</button>
+    </div>
+    <div class="output-content empty" id="output">Output akan muncul di sini...</div>
+  </div>
+  <div class="status" id="status"></div>
+
+</div>
+
+<script>
+const MODELS = {
+  groq:       ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"],
+  openrouter: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-2-9b-it:free", "mistralai/mistral-7b-instruct:free"],
+  gemini:     ["gemini-1.5-flash", "gemini-1.5-pro"],
+  anthropic:  ["claude-3-5-haiku-20241022", "claude-3-5-sonnet-20241022"]
+};
+
+const SYSTEM_PROMPT = `Kamu adalah senior software architect yang membantu developer merancang struktur aplikasi.
+Berikan output yang terstruktur, praktis, dan langsung bisa diimplementasikan.
+
+Format output selalu dalam struktur ini:
+1. 📁 STRUKTUR FOLDER — tree struktur file dan folder
+2. 🔧 TECH STACK — teknologi yang direkomendasikan beserta alasannya
+3. ✨ FITUR DETAIL — penjelasan setiap fitur
+4. 💻 BOILERPLATE CODE — kode starter penting (HTML/JS/Python/dll sesuai tech stack)
+5. 🚀 LANGKAH IMPLEMENTASI — urutan pengerjaan yang direkomendasikan
+
+Gunakan Bahasa Indonesia. Buat sedetail mungkin tapi tetap mudah dipahami.`;
+
+const APIS = {
+  groq: async (model, apiKey, messages) => {
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+      body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 3000 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error?.message || r.statusText);
+    return d.choices[0].message.content;
+  },
+  openrouter: async (model, apiKey, messages) => {
+    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}`, "HTTP-Referer": "https://appforge.local" },
+      body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 3000 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error?.message || r.statusText);
+    return d.choices[0].message.content;
+  },
+  gemini: async (model, apiKey, messages) => {
+    const userMsg = messages.find(m => m.role === "user")?.content || "";
+    const sysMsg  = messages.find(m => m.role === "system")?.content || "";
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: sysMsg + "\n\n" + userMsg }] }], generationConfig: { maxOutputTokens: 3000 } })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error?.message || r.statusText);
+    return d.candidates[0].content.parts[0].text;
+  },
+  anthropic: async (model, apiKey, messages) => {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model, messages: messages.filter(m => m.role !== "system"), system: messages.find(m => m.role === "system")?.content, max_tokens: 3000 })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error?.message || r.statusText);
+    return d.content[0].text;
+  }
+};
+
+function updateModelList() {
+  const provider = document.getElementById("provider").value;
+  const modelSel = document.getElementById("model");
+  modelSel.innerHTML = MODELS[provider].map(m => `<option value="${m}">${m}</option>`).join("");
+  const saved = localStorage.getItem(`apikey_${provider}`);
+  if (saved) document.getElementById("apiKey").value = saved;
+  else document.getElementById("apiKey").value = "";
+}
+
+function saveKey() {
+  const provider = document.getElementById("provider").value;
+  const key = document.getElementById("apiKey").value.trim();
+  if (key) { localStorage.setItem(`apikey_${provider}`, key); setStatus("✅ API Key tersimpan", "ok"); }
+  else setStatus("⚠️ API key kosong", "error");
+}
+
+async function generate() {
+  const input = document.getElementById("userInput").value.trim();
+  const provider = document.getElementById("provider").value;
+  const model = document.getElementById("model").value;
+  const apiKey = document.getElementById("apiKey").value.trim() || localStorage.getItem(`apikey_${provider}`);
+
+  if (!input) { setStatus("⚠️ Tulis deskripsi aplikasi dulu", "error"); return; }
+  if (!apiKey) { setStatus("⚠️ API key belum diisi", "error"); return; }
+
+  const btn = document.getElementById("generateBtn");
+  const out = document.getElementById("output");
+
+  btn.disabled = true;
+  btn.textContent = "⏳ Generating...";
+  out.className = "output-content loading";
+  out.textContent = "🤖 AI sedang merancang struktur aplikasi kamu...\n\nTunggu sebentar...";
+  setStatus("", "");
+
+  const messages = [
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: `Buat rancangan lengkap untuk aplikasi berikut:\n\n${input}` }
+  ];
+
+  try {
+    const result = await APIS[provider](model, apiKey, messages);
+    out.className = "output-content";
+    out.textContent = result;
+    setStatus(`✅ Selesai — provider: ${provider} | model: ${model}`, "ok");
+  } catch (err) {
+    out.className = "output-content empty";
+    out.textContent = `Output akan muncul di sini...`;
+    setStatus(`❌ Error: ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "⚡ Generate App Structure";
+  }
+}
+
+function clearAll() {
+  document.getElementById("userInput").value = "";
+  document.getElementById("output").textContent = "Output akan muncul di sini...";
+  document.getElementById("output").className = "output-content empty";
+  setStatus("", "");
+}
+
+function copyOutput() {
+  const text = document.getElementById("output").textContent;
+  navigator.clipboard.writeText(text).then(() => setStatus("✅ Copied to clipboard!", "ok"));
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.className = `status ${type}`;
+}
+
+// Init
+updateModelList();
+</script>
+</body>
+</html>
